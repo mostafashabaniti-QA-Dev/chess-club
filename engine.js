@@ -874,13 +874,19 @@ export function search(fen, options = {}) {
   const started = Date.now();
   const pos = Position.fromFEN(fen);
   const legal = pos.genLegalMoves();
+  const inCheck = pos.inCheck(pos.turn);
 
   if (legal.length === 0) {
-    return { bestMove: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
-  }
-  if (legal.length === 1) {
-    const move = decodeMove(legal[0]);
-    return { bestMove: move, score: 0, depth: 1, nodes: 1, timeMs: Date.now() - started };
+    /* No legal move: either mate (a loss for the side to move) or stalemate. */
+    return {
+      bestMove: null,
+      score: inCheck ? -MATE_SCORE : 0,
+      depth: 0,
+      nodes: 0,
+      timeMs: Date.now() - started,
+      legalMoves: 0,
+      inCheck,
+    };
   }
 
   const searcher = new Searcher(pos);
@@ -901,7 +907,15 @@ export function search(fen, options = {}) {
 
   if (!scored || scored.length === 0) {
     const move = decodeMove(legal[0]);
-    return { bestMove: move, score: 0, depth: 1, nodes: searcher.nodes, timeMs: Date.now() - started };
+    return {
+      bestMove: move,
+      score: 0,
+      depth: 1,
+      nodes: searcher.nodes,
+      timeMs: Date.now() - started,
+      legalMoves: legal.length,
+      inCheck,
+    };
   }
 
   const bestScore = scored[0].score;
@@ -915,6 +929,8 @@ export function search(fen, options = {}) {
     depth: reachedDepth,
     nodes: searcher.nodes,
     timeMs: Date.now() - started,
+    legalMoves: legal.length,
+    inCheck,
   };
 }
 

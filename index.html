@@ -26,7 +26,8 @@
     </div>
   </header>
 
-  <main class="layout">
+  <main>
+    <div class="layout">
     <section class="board-area">
       <div class="board-shell">
         <div id="board" class="board" role="grid" aria-label="Chess board"></div>
@@ -60,7 +61,12 @@
           <button type="button" id="new-game">New game</button>
           <button type="button" id="undo">Undo</button>
           <button type="button" id="flip">Flip board</button>
+          <button type="button" id="analyze" class="wide" disabled>Analyze game</button>
         </div>
+
+        <p class="hint">
+          Analyze reviews the moves played so far at a fixed depth, on this device.
+        </p>
       </div>
 
       <div class="moves">
@@ -73,6 +79,26 @@
         officially rated, and the number is a target, not a measurement.
       </p>
     </aside>
+    </div>
+
+    <section class="analysis" id="analysis" hidden>
+      <div class="analysis-head">
+        <h2>Review</h2>
+        <p class="analysis-note">
+          Local engine estimate, <span id="analysis-depth">analyzed at depth 5</span>.
+          Accuracy comes from the average centipawn loss of each move. This is not
+          an official rating, and it is not a comparison against a commercial site.
+        </p>
+      </div>
+
+      <div class="analysis-progress" id="analysis-progress" hidden>
+        <span id="analysis-status">Analyzing move 1 of 1</span>
+        <div class="bar"><div class="bar-fill" id="analysis-bar"></div></div>
+        <button type="button" id="analysis-cancel">Cancel</button>
+      </div>
+
+      <div class="analysis-results" id="analysis-results" hidden></div>
+    </section>
   </main>
 
   <footer class="footer">

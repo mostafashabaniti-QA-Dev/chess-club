@@ -1,21 +1,24 @@
 /*
- * game.js - the board, the interaction and the game record.
+ * game.js - the board, the interaction, the game record and the review.
  *
- * chess.js owns the rules (legal moves, checks, promotion, draws, SAN) and the
- * engine in engine.js picks the computer's moves. This file only wires the two
- * to the page.
+ * chess.js owns the rules (legal moves, checks, promotion, draws, SAN), the
+ * engine in engine.js picks the computer's moves, and analysis.js scores the
+ * game afterwards. This file only wires the three to the page.
  */
 import { Chess } from './vendor/chess.js';
 import { pieceMarkup, PIECE_NAME } from './pieces.js';
 import { search } from './engine.js';
+import {
+  ANALYSIS_DEPTH, LABELS, analyzeGame, buildEvalChart, formatEval,
+} from './analysis.js';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 /*
- * The three levels. Depth and the size of the randomness window are what make
- * the difference: level 1 looks two plies ahead and picks freely among moves
- * that are close, level 2 searches four plies and only occasionally takes a
- * near-equal alternative, level 3 searches deeper still and never gambles.
+ * The three playing levels. Depth and the size of the randomness window are what
+ * make the difference: level 1 looks two plies ahead and picks freely among
+ * moves that are close, level 2 searches four plies and only occasionally takes
+ * a near-equal alternative, level 3 searches deeper still and never gambles.
  * These numbers are tuned by feel; they are not a measured rating.
  */
 const LEVELS = {
@@ -35,6 +38,14 @@ const els = {
   newGame: document.getElementById('new-game'),
   undo: document.getElementById('undo'),
   flip: document.getElementById('flip'),
+  analyze: document.getElementById('analyze'),
+  analysis: document.getElementById('analysis'),
+  analysisDepth: document.getElementById('analysis-depth'),
+  analysisProgress: document.getElementById('analysis-progress'),
+  analysisStatus: document.getElementById('analysis-status'),
+  analysisBar: document.getElementById('analysis-bar'),
+  analysisCancel: document.getElementById('analysis-cancel'),
+  analysisResults: document.getElementById('analysis-results'),
 };
 
 const state = {
@@ -47,6 +58,9 @@ const state = {
   thinking: false,
   over: false,
   generation: 0,
+  analysis: null,
+  analyzing: false,
+  analysisCancelled: false,
 };
 
 /* ------------------------------------------------------------------- engine */
@@ -80,6 +94,7 @@ class EngineClient {
     }
   }
 
+  /** Ask for one move to play against the player. */
   think(fen, level) {
     const options = { maxDepth: level.maxDepth, timeMs: level.timeMs, randomness: level.randomness };
 
@@ -95,6 +110,31 @@ class EngineClient {
         this.pending.delete(id);
         resolve(search(fen, options));
       }, options.timeMs + 4000);
+      this.pending.set(id, { resolve, timer });
+      this.worker.postMessage({ id, fen, options });
+    });
+  }
+
+  /**
+   * One position for the review, at a fixed depth with no time limit. This one
+   * never falls back to the main thread: a review that quietly ran inline would
+   * freeze the page instead of showing progress.
+   */
+  evaluate(fen, depth) {
+    const options = { maxDepth: depth, timeMs: 600000, randomness: 0 };
+
+    if (!this.worker) {
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(search(fen, options)), 20);
+      });
+    }
+
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error('analysis position timed out'));
+      }, 180000);
       this.pending.set(id, { resolve, timer });
       this.worker.postMessage({ id, fen, options });
     });
@@ -127,6 +167,26 @@ function findKing(color) {
 function describeSquare(square, piece) {
   if (!piece) return square;
   return `${square}, ${piece.color === 'w' ? 'white' : 'black'} ${PIECE_NAME[piece.type]}`;
+}
+
+/** Standard algebraic notation for an engine move, for "better was ..." lines. */
+function sanOfMove(fen, move) {
+  if (!move) return '';
+  try {
+    const probe = new Chess(fen);
+    const played = probe.move({ from: move.from, to: move.to, promotion: move.promotion });
+    return played.san;
+  } catch (err) {
+    return `${move.from}${move.to}`;
+  }
+}
+
+function sideName(color) {
+  return color === 'w' ? 'White' : 'Black';
+}
+
+function whoName(color) {
+  return color === state.playerColor ? 'You' : 'Engine';
 }
 
 /* ------------------------------------------------------------------- render */
@@ -194,12 +254,14 @@ function renderStatus() {
   } else if (game.isDrawByFiftyMoves()) {
     text = 'Draw by the fifty-move rule.';
     tone = 'over';
+  } else if (state.analyzing) {
+    text = 'Reviewing the game';
+    tone = 'thinking';
   } else if (state.thinking) {
     text = 'Engine is thinking';
-    detail = 'Level ' + levelLabel();
     tone = 'thinking';
   } else {
-    const side = game.turn() === 'w' ? 'White' : 'Black';
+    const side = sideName(game.turn());
     const yours = game.turn() === state.playerColor;
     text = `${side} to move${yours ? ' (you)' : ''}`;
     if (game.inCheck()) {
@@ -216,26 +278,37 @@ function renderStatus() {
   els.statusDetail.textContent = detail;
 }
 
-function levelLabel() {
-  const value = els.level.value;
-  return { easy: 'casual', medium: 'club', hard: 'sharp' }[value] || 'club';
+function chipMarkup(label) {
+  const meta = LABELS[label];
+  if (!meta) return '';
+  return `<span class="chip" style="--chip-color:${meta.color}"><i></i>${meta.name}</span>`;
 }
 
 function renderMoves() {
   const history = state.game.history();
+  const analysis = state.analysis;
   const rows = [];
+
   for (let i = 0; i < history.length; i += 2) {
     const number = i / 2 + 1;
-    const white = history[i] || '';
-    const black = history[i + 1] || '';
-    const lastWhite = i === history.length - 1;
-    const lastBlack = i + 1 === history.length - 1;
-    rows.push(
-      `<li><span class="num">${number}.</span>`
-      + `<span class="san${lastWhite ? ' current' : ''}">${white}</span>`
-      + `<span class="san${lastBlack ? ' current' : ''}">${black}</span></li>`,
-    );
+    const cells = [];
+    for (let offset = 0; offset < 2; offset++) {
+      const index = i + offset;
+      const san = history[index];
+      if (!san) {
+        cells.push('<span class="move"></span>');
+        continue;
+      }
+      const current = index === history.length - 1 ? ' current' : '';
+      const label = analysis && analysis.moves[index] ? analysis.moves[index].label : null;
+      cells.push(
+        `<span class="move"><span class="san${current}">${san}</span>`
+        + `${label ? chipMarkup(label) : ''}</span>`,
+      );
+    }
+    rows.push(`<li><span class="num">${number}.</span>${cells.join('')}</li>`);
   }
+
   els.moves.innerHTML = rows.join('');
   els.moves.scrollTop = els.moves.scrollHeight;
 }
@@ -244,6 +317,7 @@ function refresh() {
   renderBoard();
   renderStatus();
   renderMoves();
+  updateAnalyzeButton();
 
   if (state.game.isGameOver()) {
     state.over = true;
@@ -251,6 +325,12 @@ function refresh() {
   }
   state.over = false;
   if (state.game.turn() !== state.playerColor) engineTurn();
+}
+
+function updateAnalyzeButton() {
+  const hasMoves = state.game.history().length > 0;
+  els.analyze.disabled = !hasMoves || state.thinking || state.analyzing;
+  els.analyze.textContent = state.analyzing ? 'Analyzing...' : 'Analyze game';
 }
 
 /* -------------------------------------------------------------------- moves */
@@ -280,6 +360,7 @@ function commitMove(move) {
   state.lastMove = { from: move.from, to: move.to };
   clearSelection();
   hidePromotion();
+  clearAnalysis();
   refresh();
 }
 
@@ -294,7 +375,7 @@ function playTo(square) {
 }
 
 function onSquareClick(square) {
-  if (state.over || state.thinking) return;
+  if (state.over || state.thinking || state.analyzing) return;
   if (state.game.turn() !== state.playerColor) return;
 
   if (state.selected && state.targets.has(square)) {
@@ -351,12 +432,13 @@ function hidePromotion() {
 /* ------------------------------------------------------------- engine moves */
 
 async function engineTurn() {
-  if (state.thinking || state.over) return;
+  if (state.thinking || state.over || state.analyzing) return;
   const generation = state.generation;
   const level = LEVELS[els.level.value] || LEVELS.medium;
 
   state.thinking = true;
   renderStatus();
+  updateAnalyzeButton();
 
   let result = null;
   try {
@@ -370,6 +452,7 @@ async function engineTurn() {
 
   if (!result || !result.bestMove) {
     renderStatus();
+    updateAnalyzeButton();
     return;
   }
 
@@ -385,10 +468,127 @@ async function engineTurn() {
   } catch (err) {
     console.error('engine move rejected by chess.js', result.bestMove, err);
     renderStatus();
+    updateAnalyzeButton();
     return;
   }
 
   refresh();
+}
+
+/* ------------------------------------------------------------------ review */
+
+function setProgress(done, total) {
+  const shown = Math.min(done + 1, total);
+  els.analysisStatus.textContent = `Analyzing move ${shown} of ${total}`;
+  els.analysisBar.style.width = `${Math.round((done / total) * 100)}%`;
+}
+
+function clearAnalysis() {
+  if (state.analyzing) {
+    state.analysisCancelled = true;
+    state.analyzing = false;
+  }
+  state.analysis = null;
+  els.analysis.hidden = true;
+  els.analysisProgress.hidden = true;
+  els.analysisResults.innerHTML = '';
+  updateAnalyzeButton();
+}
+
+async function analyze() {
+  if (state.analyzing || state.thinking) return;
+  const history = state.game.history({ verbose: true });
+  if (!history.length) return;
+
+  const generation = state.generation;
+  state.analyzing = true;
+  state.analysisCancelled = false;
+  els.analysis.hidden = false;
+  els.analysisProgress.hidden = false;
+  els.analysisResults.innerHTML = '';
+  els.analysisDepth.textContent = `analyzed at depth ${ANALYSIS_DEPTH}`;
+  setProgress(0, history.length);
+  updateAnalyzeButton();
+  renderStatus();
+
+  let result = null;
+  try {
+    result = await analyzeGame({
+      moves: history.map((move) => ({
+        san: move.san,
+        before: move.before,
+        after: move.after,
+        color: move.color,
+        from: move.from,
+        to: move.to,
+        promotion: move.promotion,
+      })),
+      depth: ANALYSIS_DEPTH,
+      evaluate: (fen, depth) => engine.evaluate(fen, depth),
+      sanOf: sanOfMove,
+      onProgress: (done, total) => setProgress(done, total),
+      isCancelled: () => state.analysisCancelled || generation !== state.generation,
+    });
+  } catch (err) {
+    console.error('analysis failed', err);
+  }
+
+  if (generation !== state.generation) return;
+
+  state.analyzing = false;
+  els.analysisProgress.hidden = true;
+  updateAnalyzeButton();
+  renderStatus();
+
+  if (!result) {
+    els.analysis.hidden = true;
+    return;
+  }
+
+  state.analysis = result;
+  renderAnalysis(result);
+  renderMoves();
+}
+
+function worstLine(summary) {
+  if (!summary.worst) return `${whoName(summary.color)}: no moves to review.`;
+  const worst = summary.worst;
+  if (worst.loss < 30) {
+    return `${whoName(summary.color)}: nothing worse than ${Math.round(worst.loss)} cp.`;
+  }
+  const moveNumber = Math.ceil(worst.ply / 2);
+  const dots = worst.color === 'w' ? '.' : '...';
+  const label = LABELS[worst.label] ? LABELS[worst.label].name : worst.label;
+  const better = worst.bestSan && worst.loss >= 60 ? ` Better was ${worst.bestSan}.` : '';
+  return `${whoName(summary.color)}: worst move ${moveNumber}${dots} ${worst.san} (${label.toLowerCase()}, `
+    + `${Math.round(worst.loss)} cp lost).${better}`;
+}
+
+function renderAnalysis(result) {
+  const cards = [result.white, result.black].map((summary) => `
+    <div class="scorecard">
+      <span class="scorecard-name">${whoName(summary.color)} <small>(${sideName(summary.color)})</small></span>
+      <span class="scorecard-value">${summary.accuracy.toFixed(1)}%</span>
+      <span class="scorecard-meta">accuracy estimate &middot; average loss ${summary.averageLoss} cp</span>
+    </div>`).join('');
+
+  const counts = [result.white, result.black].map((summary) => (
+    `${whoName(summary.color)}: ${summary.blunders} blunder${summary.blunders === 1 ? '' : 's'}, `
+    + `${summary.mistakes} mistake${summary.mistakes === 1 ? '' : 's'}`
+  )).join(' &middot; ');
+
+  els.analysisResults.innerHTML = `
+    <div class="scorecards">${cards}</div>
+    <p class="analysis-summary">${worstLine(result.white)}<br>${worstLine(result.black)}</p>
+    <p class="analysis-counts">${counts}</p>
+    <figure class="chart">
+      ${buildEvalChart(result.evals)}
+      <figcaption>
+        Evaluation from White's point of view after each move, in pawns, clamped
+        at eight pawns either way. Red dots are blunders, amber dots mistakes.
+      </figcaption>
+    </figure>`;
+  els.analysisResults.hidden = false;
 }
 
 /* ----------------------------------------------------------------- controls */
@@ -399,6 +599,7 @@ function newGame() {
   state.playerColor = els.side.value;
   state.flipped = state.playerColor === 'b';
   clearSelection();
+  clearAnalysis();
   state.lastMove = null;
   state.lastEngine = null;
   state.lastEngineSan = '';
@@ -414,6 +615,7 @@ function undo() {
   if (!game.history().length) return;
 
   state.generation++;
+  clearAnalysis();
   game.undo();
   if (game.history().length && game.turn() !== state.playerColor) game.undo();
 
@@ -435,6 +637,11 @@ els.board.addEventListener('click', (event) => {
 
 els.newGame.addEventListener('click', newGame);
 els.undo.addEventListener('click', undo);
+els.analyze.addEventListener('click', analyze);
+els.analysisCancel.addEventListener('click', () => {
+  state.analysisCancelled = true;
+  els.analysisStatus.textContent = 'Cancelling...';
+});
 els.flip.addEventListener('click', () => {
   state.flipped = !state.flipped;
   renderBoard();
@@ -442,6 +649,7 @@ els.flip.addEventListener('click', () => {
 els.side.addEventListener('change', newGame);
 
 document.addEventListener('keydown', (event) => {
+  if (event.target && /input|select|textarea/i.test(event.target.tagName)) return;
   if (event.key === 'u' || event.key === 'U') undo();
   if (event.key === 'n' || event.key === 'N') newGame();
 });

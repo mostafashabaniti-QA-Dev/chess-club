@@ -482,6 +482,203 @@ a:focus-visible {
   background: linear-gradient(180deg, #2d3a4a, #222c38);
 }
 
+.buttons button.wide {
+  grid-column: 1 / -1;
+}
+
+.buttons button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- analysis */
+
+.analysis {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+}
+
+.analysis[hidden] {
+  display: none;
+}
+
+.analysis-head h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.analysis-note {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 0.73rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.analysis-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 2px;
+  font-size: 0.8rem;
+}
+
+.analysis-progress[hidden] {
+  display: none;
+}
+
+.bar {
+  flex: 1 1 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: #0d1218;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9a441, #e8c579);
+  transition: width 0.18s ease-out;
+}
+
+#analysis-cancel {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-line);
+  background: #1d2530;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+#analysis-cancel:hover {
+  background: #26303d;
+}
+
+.analysis-results[hidden] {
+  display: none;
+}
+
+.scorecards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.scorecard {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #10161d;
+  border: 1px solid var(--panel-line);
+}
+
+.scorecard-name {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.scorecard-name small {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.scorecard-value {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.scorecard-meta {
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
+.analysis-summary {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.analysis-counts {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.chart {
+  margin: 14px 0 0;
+}
+
+.eval-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--panel-line);
+  background: #0d1218;
+}
+
+.chart-grid {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1;
+}
+
+.chart-mid {
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.chart-line {
+  fill: none;
+  stroke: #d9a441;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-tick {
+  fill: #6f7a86;
+  font-size: 9px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.chart-blunder {
+  fill: #e5484d;
+  stroke: #0d1218;
+  stroke-width: 1;
+}
+
+.chart-mistake {
+  fill: #e8963c;
+  stroke: #0d1218;
+  stroke-width: 1;
+}
+
+.chart figcaption {
+  margin-top: 6px;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 /* ------------------------------------------------------------------- moves */
 
 .moves {
@@ -514,7 +711,36 @@ a:focus-visible {
   display: grid;
   grid-template-columns: 26px 1fr 1fr;
   gap: 6px;
-  padding: 2px 0;
+  align-items: start;
+  padding: 3px 0;
+}
+
+#movelist .move {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#movelist .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--chip-color, var(--muted));
+  white-space: nowrap;
+}
+
+#movelist .chip i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--chip-color, var(--muted));
+  display: block;
 }
 
 #movelist .num {
@@ -620,6 +846,28 @@ a:focus-visible {
 
   #movelist {
     max-height: 132px;
+  }
+
+  /* the chart is drawn in a 600 unit wide viewBox, so text needs to be larger
+     to survive the scale-down on a phone */
+  .chart-tick {
+    font-size: 17px;
+  }
+
+  .analysis {
+    padding: 12px 12px 14px;
+  }
+
+  .scorecards {
+    gap: 8px;
+  }
+
+  .scorecard {
+    padding: 8px 10px;
+  }
+
+  .scorecard-value {
+    font-size: 1.25rem;
   }
 
   .signature {
