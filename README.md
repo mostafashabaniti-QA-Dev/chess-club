@@ -4,12 +4,15 @@ A chess game you can play in the browser against a club-level engine. It is plai
 HTML, CSS and JavaScript: no build step, no npm install, no framework, and no
 server beyond static file hosting.
 
+**[Play it here: mostafashabaniti-QA-Dev.github.io/chess-club](https://mostafashabaniti-QA-Dev.github.io/chess-club/)**
+
 ![The board in the middle of a game](assets/screenshot.png)
 
 ## Play it
 
-Open the GitHub Pages address for this repository, or run it locally (see
-[Running it locally](#running-it-locally)).
+Play it at
+[mostafashabaniti-QA-Dev.github.io/chess-club](https://mostafashabaniti-QA-Dev.github.io/chess-club/),
+or run it locally (see [Running it locally](#running-it-locally)).
 
 ## How to play
 
