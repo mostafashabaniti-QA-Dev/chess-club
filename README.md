@@ -6,6 +6,10 @@ server beyond static file hosting.
 
 **[Play it here: mostafashabaniti-QA-Dev.github.io/chess-club](https://mostafashabaniti-QA-Dev.github.io/chess-club/)**
 
+![A game in progress](docs/preview.gif)
+
+**[Full demo (MP4)](docs/demo.mp4)**
+
 ![The board in the middle of a game](assets/screenshot.png)
 
 ## Play it
