@@ -1,0 +1,14 @@
+# Nothing to build here, but keep the usual clutter out of the repository.
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Logs and local tooling
+*.log
+npm-debug.log*
+node_modules/

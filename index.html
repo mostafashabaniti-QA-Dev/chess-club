@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Club - play a club-level chess engine</title>
+<meta name="description" content="A small chess game you can play in the browser against a club-level engine. Built by Mostafa Shaban.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Chess Club</h1>
+      <p class="sub">Play a chess engine that plays like a club player.</p>
+    </div>
+
+    <div class="signature">
+      <img class="avatar" src="assets/mostafa.jpg" alt="Mostafa Shaban" width="42" height="42">
+      <div class="sig-text">
+        <span class="sig-name">Mostafa Shaban</span>
+        <a class="sig-link" href="https://ratings.fide.com/profile/54295750" target="_blank" rel="noopener noreferrer">FIDE rapid rating 1527</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="board-area">
+      <div class="board-shell">
+        <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+        <div id="promotion" class="promotion" hidden></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="status" id="status" data-tone="normal">White to move</div>
+      <p class="status-detail" id="status-detail"></p>
+
+      <div class="controls">
+        <label class="field">
+          <span>Level</span>
+          <select id="level">
+            <option value="easy">1 - casual</option>
+            <option value="medium" selected>2 - club (default)</option>
+            <option value="hard">3 - sharp</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Play as</span>
+          <select id="side">
+            <option value="w" selected>White</option>
+            <option value="b">Black</option>
+          </select>
+        </label>
+
+        <div class="buttons">
+          <button type="button" id="new-game">New game</button>
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="flip">Flip board</button>
+        </div>
+      </div>
+
+      <div class="moves">
+        <h2>Moves</h2>
+        <ol id="movelist" aria-label="Moves played"></ol>
+      </div>
+
+      <p class="note">
+        The engine is tuned to feel like a club player around 1500. It is not
+        officially rated, and the number is a target, not a measurement.
+      </p>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <p>
+      Made by <a href="https://github.com/mostafashabaniti-QA-Dev" target="_blank" rel="noopener noreferrer">Mostafa Shaban</a>.
+      Click a piece, then a square to move. Free to use under the MIT licence.
+    </p>
+  </footer>
+
+</div>
+
+<noscript>
+  <p class="noscript">This game needs JavaScript turned on.</p>
+</noscript>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
